@@ -9,7 +9,7 @@ def audit(df):
     return {"shape":list(df.shape),"exact_duplicates":int(df.duplicated().sum()),"columns":{c:{"dtype":str(df[c].dtype),"missing":int(df[c].isna().sum()),"missing_pct":round(float(df[c].isna().mean()*100),3)} for c in df}}
 def run():
     """Clean raw tables without imputing nulls, persist CSV/SQLite, execute SQL and write audit."""
-    raw=ROOT/"data/raw";clean=ROOT/"data/clean";clean.mkdir(parents=True,exist_ok=True)
+    raw=ROOT/"data/raw";clean=ROOT/"data/clean";clean.mkdir(parents=True,exist_ok=True);(ROOT/"outputs").mkdir(parents=True,exist_ok=True)
     s=pd.read_csv(raw/"subscribers.csv");r=pd.read_csv(raw/"recharges.csv");p=pd.read_csv(raw/"plans.csv")
     report={"raw_subscribers":audit(s),"raw_recharges":audit(r),"raw_checkpoints":{
       "distinct_subscriber_ids":int(s.subscriber_id.nunique()),"distinct_recharge_ids":int(r.recharge_id.nunique()),
