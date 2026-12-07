@@ -13,20 +13,16 @@ Repository modules:
 ## Reproduce
 Python 3.11 or 3.12 is recommended. SQLite >=3.25 is required. A first Chroma embedding run downloads the free `all-MiniLM-L6-v2` model (internet required once; no account/API key). The supplied mock LLM is offline.
 
-```bash
-python -m venv .venv
-# Windows:
-.venv\\Scripts\\activate
-# macOS/Linux instead:
-# source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-python generate_data.py
-python part_a.py
-python part_b.py
-python part_c.py
-python copilot.py
-```
+1. `python -m venv .venv`
+2. Activate the environment: Windows `.venv\\Scripts\\activate`; macOS/Linux `source .venv/bin/activate`.
+3. `python -m pip install --upgrade pip`
+4. `python -m pip install -r requirements.txt`
+5. `python generate_data.py`
+6. `python demo_client.py`
+7. `python part_a.py`
+8. `python part_b.py`
+9. `python part_c.py`
+10. `python copilot.py`
 
 The scripts are sequential: A creates cleaned CSVs and SQLite; B creates the fitted classifier and 480 held-out scores; C consumes those scores and writes segments plus the top-15 list; D consumes the prior artifacts and writes ticket, retrieval and brief outputs. Generated reports are emitted under `outputs/part_a_report.json`, `outputs/part_b_report.json`, `outputs/part_c_report.json` and `outputs/part_d_report.json`. The individual mandated CSV/JSONL files are also written there. Re-running the generator resets the deterministic synthetic raw data.
 
@@ -58,7 +54,7 @@ The spend target is next_cycle_recharge_inr for non-churned subscribers only. Th
 
 Policy documents are chunked with 400/60 and embedded by Chroma's SentenceTransformerEmbeddingFunction using all-MiniLM-L6-v2; cosine distance is converted to similarity (1-distance). Retrieval returns top three source-attributed chunks. A 0.32 rejection threshold is a conservative reference midpoint; the brief notes the answerable/unanswerable similarity gap is narrow (~0.03), so borderline flips should be reported, not hidden. The evaluation compares grounded and ungrounded responses, keyword file matching, and a 200/30 chunk-size ablation. The brief pipeline reads subscriber/recharge data from SQLite, re-scores the persisted model (asserting probability agreement to four decimals), derives High ≥0.40 / Medium ≥0.20 / Low, retrieves policy context, and validates the generated JSON plus subscriber/risk/source consistency.
 
-Expected reference checkpoints from the supplied brief: 118 ticket records validate first try, 28 after one retry and four unreadable tickets remain manual-review; 146 valid records contain 31 wants_refund=true and 75 null subscriber IDs. Retrieval reference: 12/12 answerable questions hit correct source at top-1 and top-3; keyword baseline 9/12; 4 unanswerables fall back exactly; 200/30 chunks are 25 and lose some supporting context. Your actual values and action/risk-band counts are in `outputs/part_d_report.json`; reference counts are not substituted for measured values.
+Expected reference checkpoints from the supplied brief: 118 ticket records validate first try, 28 after one retry and four unreadable tickets remain manual-review; 146 valid records contain 31 wants_refund=true and 75 null subscriber IDs. Retrieval reference: 12/12 answerable questions hit correct source at top-1 and top-3; keyword baseline 9/12; 4 unanswerables fall back exactly. For 200/30 chunking, the expected count is 25; the correct fact appears in top-3 chunks for 11/12 answerable questions and grounded answers contain it for 8/12 (compared with 12/12 for 400/60). Smaller chunks split relevant policy sentences across boundaries and can omit qualifying conditions or time windows from the retrieved top-three context. Your actual values and action/risk-band counts are in `outputs/part_d_report.json`; reference counts are not substituted for measured values.
 
 ## Limitations and Next Steps
 - Synthetic generated data has no external validity; fictional policies must not be treated as real company policy.
