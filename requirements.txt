@@ -1,1 +1,9 @@
-pandas==3.1.1\nnumpy==2.4.6\nscikit-learn==1.9.1\npydantic==2.14.4\nlangchain-core==1.8.4\nchromadb==1.5.9\njoblib==1.6.0\nrequests>=2.31\nonnxruntime>=1.17\n
+pandas==3.1.1
+numpy==2.4.6
+scikit-learn==1.9.1
+pydantic==2.14.4
+langchain-core==1.8.4
+chromadb==1.5.9
+joblib==1.6.0
+requests>=2.31
+onnxruntime>=1.17
