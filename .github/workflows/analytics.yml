@@ -1,34 +1,41 @@
-name: Analytics pipeline integration
+name: Full reproducibility pipeline
 on:
   push:
     branches: [main]
   workflow_dispatch:
 jobs:
-  analytics:
+  full-pipeline:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install pandas==3.1.1 numpy==2.4.6 scikit-learn==1.9.1 joblib==1.6.0
+      - name: Install pinned project requirements
+        run: python -m pip install -r requirements.txt
       - run: python generate_data.py
+      - run: python demo_client.py
       - run: python part_a.py
       - run: python part_b.py
       - run: python part_c.py
-      - name: Verify required artifacts and sizes
+      - run: python copilot.py
+      - name: Verify all required artifacts and row counts
         run: |
           python - <<'PY'
-          import pandas as pd, sqlite3, joblib
+          import pandas as pd, sqlite3
           from pathlib import Path
           assert len(pd.read_csv('data/clean/subscribers.csv')) == 2400
           assert len(pd.read_csv('data/clean/recharges.csv')) == 12985
           assert len(pd.read_csv('outputs/test_scores.csv')) == 480
           assert len(pd.read_csv('outputs/segments.csv')) == 2400
           assert len(pd.read_csv('outputs/retention_priority.csv')) == 15
+          assert sum(1 for _ in open('outputs/ticket_extractions.jsonl')) == 150
+          assert len(pd.read_csv('outputs/ticket_classification.csv')) == 146
+          assert len(pd.read_csv('outputs/rag_eval.csv')) == 16
+          assert sum(1 for _ in open('outputs/retention_briefs.jsonl')) == 15
           assert Path('outputs/churn_model.joblib').exists()
           with sqlite3.connect('data/tataplay.db') as db:
               assert set(pd.read_sql_query("select name from sqlite_master where type='table'",db).name)=={'subscribers','recharges','plans'}
-          print('analytics artifact checks passed')
+          print('all required generated artifacts and counts validated')
           PY
