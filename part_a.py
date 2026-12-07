@@ -18,23 +18,28 @@ def run():
       "orphan_subscriber_rows":int((~r.subscriber_id.isin(s.subscriber_id)).sum()),
       "blank_age":int(s.age.isna().sum()),"age_outside_10_100":int((pd.to_numeric(s.age,errors="coerce").notna() & ~pd.to_numeric(s.age,errors="coerce").between(10,100)).sum()),
       "blank_payment_mode":int(s.payment_mode.isna().sum()),"blank_next_cycle_target":int(s.next_cycle_recharge_inr.isna().sum())}}
+    subscriber_duplicates_removed=int(s.duplicated().sum());recharge_duplicates_removed=int(r.duplicated().sum())
     s=s.drop_duplicates().copy()
+    city_original=s.city.astype("string").str.strip()
+    age_numeric=pd.to_numeric(s.age,errors="coerce");invalid_age_count=int((age_numeric.notna() & ~age_numeric.between(10,100)).sum())
     citymap={"mumbai":"Mumbai","bombay":"Mumbai","delhi":"Delhi","new delhi":"Delhi","chennai":"Chennai","madras":"Chennai","bengaluru":"Bengaluru","bangalore":"Bengaluru","hyderabad":"Hyderabad","hyd":"Hyderabad","pune":"Pune","kolkata":"Kolkata","calcutta":"Kolkata"}
-    s["city"]=s.city.astype("string").str.strip().str.lower().map(citymap)
-    s["auto_renew"]=s.auto_renew.astype("string").str.strip().str.lower().map({"yes":"Yes","y":"Yes","no":"No","n":"No"})
-    s["age"]=pd.to_numeric(s.age,errors="coerce");s.loc[~s.age.between(10,100),"age"]=np.nan
-    r=r.drop_duplicates().copy();r=r[r.subscriber_id.isin(s.subscriber_id)].copy()
+    s["city"]=city_original.str.lower().map(citymap);city_values_changed=int((city_original.astype(str)!=s.city.astype(str)).sum())
+    renew_original=s.auto_renew.astype("string").str.strip()
+    s["auto_renew"]=renew_original.str.lower().map({"yes":"Yes","y":"Yes","no":"No","n":"No"});auto_renew_values_changed=int((renew_original.astype(str)!=s.auto_renew.astype(str)).sum())
+    s["age"]=age_numeric;s.loc[~s.age.between(10,100),"age"]=np.nan
+    r=r.drop_duplicates().copy();orphan_rows_removed=int((~r.subscriber_id.isin(s.subscriber_id)).sum());r=r[r.subscriber_id.isin(s.subscriber_id)].copy()
+    status_original=r.status.astype("string").str.strip();status_values_lowercased=int((status_original.astype(str)!=status_original.str.lower().astype(str)).sum())
     prices=s.set_index("subscriber_id").monthly_recharge_inr
     rawamt=r.amount_inr.astype(str).str.strip().str.replace(",","",regex=False).str.replace("₹","",regex=False)
     r["amount_inr"]=pd.to_numeric(rawamt,errors="coerce");bad=r.amount_inr.isna()
     r.loc[bad,"amount_inr"]=r.loc[bad,"subscriber_id"].map(prices)
-    r["status"]=r.status.astype("string").str.strip().str.lower()
-    r["recharge_date"]=pd.to_datetime(r.recharge_date,errors="coerce").dt.strftime("%Y-%m-%d")
+    r["status"]=status_original.str.lower()
+    date_parsed=pd.to_datetime(r.recharge_date,errors="coerce");date_parse_failures=int(date_parsed.isna().sum());r["recharge_date"]=date_parsed.dt.strftime("%Y-%m-%d")
     for name,df in [("subscribers",s),("recharges",r),("plans",p)]:df.to_csv(clean/f"{name}.csv",index=False)
     with sqlite3.connect(ROOT/"data/tataplay.db") as db:
       for name,df in [("subscribers",s),("recharges",r),("plans",p)]:df.to_sql(name,db,index=False,if_exists="replace")
       # The four executable analytical queries are run below with named result tables.
-    report["clean_summary"]={"subscriber_rows":len(s),"recharge_rows":len(r),"age_missing":int(s.age.isna().sum()),"payment_mode_missing":int(s.payment_mode.isna().sum()),"amounts_rebuilt":int(bad.sum()),"status_counts":r.status.value_counts().to_dict(),"successful_recharge_sum":float(r.loc[r.status.eq("success"),"amount_inr"].sum()),"city_counts":s.city.value_counts().to_dict(),"auto_renew_counts":s.auto_renew.value_counts().to_dict(),"churned":int(s.churned.sum())}
+    report["clean_summary"]={"subscriber_rows":len(s),"recharge_rows":len(r),"subscriber_duplicates_removed":subscriber_duplicates_removed,"recharge_duplicates_removed":recharge_duplicates_removed,"orphan_recharge_rows_removed":orphan_rows_removed,"city_values_normalized":city_values_changed,"auto_renew_values_normalized":auto_renew_values_changed,"invalid_nonblank_ages_set_missing":invalid_age_count,"status_values_lowercased":status_values_lowercased,"date_parse_failures":date_parse_failures,"age_missing":int(s.age.isna().sum()),"payment_mode_missing":int(s.payment_mode.isna().sum()),"amounts_rebuilt":int(bad.sum()),"status_counts":r.status.value_counts().to_dict(),"successful_recharge_sum":float(r.loc[r.status.eq("success"),"amount_inr"].sum()),"city_counts":s.city.value_counts().to_dict(),"auto_renew_counts":s.auto_renew.value_counts().to_dict(),"churned":int(s.churned.sum())}
     # Persist SQL results and independently verify Q1 using pandas groupby.
     with sqlite3.connect(ROOT/"data/tataplay.db") as db:
       q1=pd.read_sql_query("SELECT p.plan_name,SUM(r.amount_inr) revenue_inr,AVG(r.amount_inr) avg_recharge_inr,COUNT(DISTINCT s.subscriber_id) subscribers FROM recharges r JOIN subscribers s USING(subscriber_id) JOIN plans p USING(plan_id) WHERE r.status='success' GROUP BY p.plan_name ORDER BY revenue DESC",db)
