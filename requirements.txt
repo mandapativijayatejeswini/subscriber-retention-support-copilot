@@ -1,1 +1,1 @@
-pandas\nnumpy\nscikit-learn\njoblib\npydantic>=2\nlangchain-core\nchromadb\nsentence-transformers\n
+pandas==3.1.1\nnumpy==2.4.6\nscikit-learn==1.9.1\npydantic==2.14.4\nlangchain-core==1.8.4\nchromadb==1.5.9\nsentence-transformers==6.3.0\njoblib==1.6.0\nrequests>=2.31\n
