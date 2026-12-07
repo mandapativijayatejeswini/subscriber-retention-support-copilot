@@ -237,3 +237,4 @@ with open(os.path.join(RAW, "policy_eval.csv"), "w", newline="") as f:
     w = csv.writer(f); w.writerow(["question", "expected_file", "expected_fact"]); w.writerows(EVAL)
 
 print(f"generated: subscribers={len(subs)} recharges_raw={len(rech)} tickets={len(tickets)} policy_files={len(POLICIES)}")
+
