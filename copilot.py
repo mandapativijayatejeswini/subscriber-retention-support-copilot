@@ -141,6 +141,7 @@ def build_brief(subscriber_id,priority_row=None,segments=None,model=None,collect
     probability=float(model.predict_proba(feat[NUM+CAT])[0,1]);given=float(priority_row.churn_probability)
     assert round(probability,4)==round(given,4),f"Saved pipeline probability mismatch {subscriber_id}: {probability} != {given}"
     band="High" if given>=.4 else "Medium" if given>=.2 else "Low";tenure=int(row.iloc[0].tenure_months);failed=int(agg.n_failed_6m or 0);segment=segments.loc[subscriber_id,"segment_name"]
+    expected_action="Offer an auto-renew setup call and a 7 day grace extension." if band=="High" and failed>=3 else "Offer a loyalty discount of 15 percent on the next three recharges." if band=="High" and tenure>=12 else "Offer a free add-on pack for 2 months." if band=="High" else "No retention offer applies; keep monitoring the account."
     query=f"retention offer for a {band} risk subscriber with {tenure} months tenure and {failed} failed recharges"
     top=retrieve(query,3,collection);ctx="\n\n".join(f'[{c["source"]}]\n{c["text"]}' for c in top)
     user=f"FACTS:\nsubscriber_id: {subscriber_id}\nrisk_band: {band}\ntenure_months: {tenure}\nfailed_recharges_6m: {failed}\nsegment: {segment}\n\nPOLICY CONTEXT:\n{ctx}"
@@ -148,7 +149,7 @@ def build_brief(subscriber_id,priority_row=None,segments=None,model=None,collect
     brief=None;err=""
     for attempt in range(3):
         try:
-            raw=call_llm(msgs);brief=RetentionBrief.model_validate_json(raw);assert brief.subscriber_id==subscriber_id and brief.risk_band==band and (POL/brief.policy_source).is_file();break
+            raw=call_llm(msgs);brief=RetentionBrief.model_validate_json(raw);assert brief.subscriber_id==subscriber_id and brief.risk_band==band and (POL/brief.policy_source).is_file() and brief.policy_source=="retention_offers_policy.txt" and brief.recommended_action==expected_action;break
         except Exception as e:
             bad=raw if "raw" in locals() else ""
             msgs.extend([{"role":"assistant","content":bad},{"role":"user","content":"VALIDATION ERROR: "+str(e)}]);err=str(e)
