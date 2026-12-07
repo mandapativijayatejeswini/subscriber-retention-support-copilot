@@ -1,0 +1,305 @@
+{
+  "kmeans_diagnostics": [
+    {
+      "k": 2,
+      "inertia": 3728.218940329595,
+      "silhouette": 0.4199240208026058
+    },
+    {
+      "k": 3,
+      "inertia": 2812.95840287088,
+      "silhouette": 0.3463761200943379
+    },
+    {
+      "k": 4,
+      "inertia": 2193.933175025371,
+      "silhouette": 0.3400109580284944
+    },
+    {
+      "k": 5,
+      "inertia": 1781.092127878505,
+      "silhouette": 0.3433652794755344
+    },
+    {
+      "k": 6,
+      "inertia": 1502.4758191592905,
+      "silhouette": 0.34402889184125757
+    },
+    {
+      "k": 7,
+      "inertia": 1292.8304309709115,
+      "silhouette": 0.3638109368290012
+    },
+    {
+      "k": 8,
+      "inertia": 1191.4168779480924,
+      "silhouette": 0.3355320518462635
+    }
+  ],
+  "chosen_k": 4,
+  "profiles": [
+    {
+      "segment_id": 0,
+      "size": 593,
+      "tenure_mean": 23.58347386172007,
+      "hours_mean": 7.077065767284991,
+      "monthly_mean": 301.3254637436762,
+      "churn_rate": 0.224283305227656
+    },
+    {
+      "segment_id": 1,
+      "size": 543,
+      "tenure_mean": 34.16206261510129,
+      "hours_mean": 22.238858195211787,
+      "monthly_mean": 559.7274401473296,
+      "churn_rate": 0.13443830570902393
+    },
+    {
+      "segment_id": 2,
+      "size": 480,
+      "tenure_mean": 34.202083333333334,
+      "hours_mean": 33.638958333333335,
+      "monthly_mean": 942.3229166666666,
+      "churn_rate": 0.10625
+    },
+    {
+      "segment_id": 3,
+      "size": 784,
+      "tenure_mean": 6.316326530612245,
+      "hours_mean": 14.85076530612245,
+      "monthly_mean": 513.5076530612245,
+      "churn_rate": 0.3278061224489796
+    }
+  ],
+  "segment_names": {
+    "0": "Budget",
+    "1": "Value",
+    "2": "Premium",
+    "3": "At-Risk"
+  },
+  "recommended_actions": {
+    "At-Risk": "proactive retention/support outreach",
+    "Premium": "personalized loyalty review",
+    "Value": "bundle-fit review",
+    "Budget": "self-service plan education"
+  },
+  "new_subscriber": {
+    "distances": [
+      1.708266475802958,
+      2.09366501097796,
+      3.1170353547743073,
+      0.1529471858536735
+    ],
+    "hand_nearest": 3,
+    "predict": 3
+  },
+  "spend_models": {
+    "usage_correlation_matrix": {
+      "hours_watched_per_week": {
+        "hours_watched_per_week": 1.0,
+        "hd_hours_per_week": 0.9788028063238217,
+        "sports_hours_per_week": 0.9469007133701174,
+        "channels_watched": 0.9378396051698829
+      },
+      "hd_hours_per_week": {
+        "hours_watched_per_week": 0.9788028063238217,
+        "hd_hours_per_week": 1.0,
+        "sports_hours_per_week": 0.9266893059580039,
+        "channels_watched": 0.9208447778701108
+      },
+      "sports_hours_per_week": {
+        "hours_watched_per_week": 0.9469007133701174,
+        "hd_hours_per_week": 0.9266893059580039,
+        "sports_hours_per_week": 1.0,
+        "channels_watched": 0.8913728774497703
+      },
+      "channels_watched": {
+        "hours_watched_per_week": 0.9378396051698829,
+        "hd_hours_per_week": 0.9208447778701108,
+        "sports_hours_per_week": 0.8913728774497703,
+        "channels_watched": 1.0
+      }
+    },
+    "correlation_pairs_abs_gt_0_9": [
+      {
+        "feature_a": "hours_watched_per_week",
+        "feature_b": "hd_hours_per_week",
+        "correlation": 0.9788028063238217
+      },
+      {
+        "feature_a": "hours_watched_per_week",
+        "feature_b": "sports_hours_per_week",
+        "correlation": 0.9469007133701174
+      },
+      {
+        "feature_a": "hours_watched_per_week",
+        "feature_b": "channels_watched",
+        "correlation": 0.9378396051698829
+      },
+      {
+        "feature_a": "hd_hours_per_week",
+        "feature_b": "sports_hours_per_week",
+        "correlation": 0.9266893059580039
+      },
+      {
+        "feature_a": "hd_hours_per_week",
+        "feature_b": "channels_watched",
+        "correlation": 0.9208447778701108
+      }
+    ],
+    "linear_regression": {
+      "test_r2": 0.9929951843387628,
+      "mae": 20.15673505980179,
+      "rmse": 24.701480538036595
+    },
+    "ridge": {
+      "best_alpha": 0.01,
+      "cv_r2_mean": 0.9941145214761355,
+      "cv_r2_std": 0.000736514651866007,
+      "test_r2": 0.9929954387100552,
+      "mae": 20.156357101031677,
+      "rmse": 24.70103203197457
+    },
+    "lasso": {
+      "best_alpha": 0.1,
+      "cv_r2_mean": 0.9941211630059918,
+      "cv_r2_std": 0.0007415461861348489,
+      "test_r2": 0.9930250563326836,
+      "mae": 20.113493930121134,
+      "rmse": 24.64875460862647,
+      "zero_coefficients": [
+        "tenure_months",
+        "hours_watched_per_week",
+        "channels_watched"
+      ]
+    },
+    "coefficient_std_population": {
+      "linear": 1.9451437152262696,
+      "ridge_alpha30": 0.8955216720008168
+    }
+  },
+  "top15_risk_sum": 8793.43450668032,
+  "top15_churned": 13,
+  "top15_rows": [
+    {
+      "subscriber_id": "TP02346",
+      "churn_probability": 0.7574350082107434,
+      "predicted_next_recharge_inr": 1012.0704692727518,
+      "revenue_at_risk_inr": 766.5776042034577,
+      "segment_name": "Premium",
+      "churned": 1
+    },
+    {
+      "subscriber_id": "TP00798",
+      "churn_probability": 0.7687333969716176,
+      "predicted_next_recharge_inr": 973.5034766654159,
+      "revenue_at_risk_inr": 748.364634580685,
+      "segment_name": "Premium",
+      "churned": 1
+    },
+    {
+      "subscriber_id": "TP00986",
+      "churn_probability": 0.7801078970759642,
+      "predicted_next_recharge_inr": 908.0780922601948,
+      "revenue_at_risk_inr": 708.398890933854,
+      "segment_name": "At-Risk",
+      "churned": 1
+    },
+    {
+      "subscriber_id": "TP00923",
+      "churn_probability": 0.4711100128221923,
+      "predicted_next_recharge_inr": 1297.803270596642,
+      "revenue_at_risk_inr": 611.4081154514671,
+      "segment_name": "Premium",
+      "churned": 1
+    },
+    {
+      "subscriber_id": "TP02228",
+      "churn_probability": 0.505053782069804,
+      "predicted_next_recharge_inr": 1192.551807452338,
+      "revenue_at_risk_inr": 602.3028006679839,
+      "segment_name": "Premium",
+      "churned": 1
+    },
+    {
+      "subscriber_id": "TP00453",
+      "churn_probability": 0.5600633791305498,
+      "predicted_next_recharge_inr": 1035.4573599072778,
+      "revenue_at_risk_inr": 579.921747935268,
+      "segment_name": "At-Risk",
+      "churned": 1
+    },
+    {
+      "subscriber_id": "TP01620",
+      "churn_probability": 0.6476392019223991,
+      "predicted_next_recharge_inr": 892.7113732471588,
+      "revenue_at_risk_inr": 578.1548813168389,
+      "segment_name": "At-Risk",
+      "churned": 1
+    },
+    {
+      "subscriber_id": "TP00447",
+      "churn_probability": 0.5431515844030651,
+      "predicted_next_recharge_inr": 1057.5768453532498,
+      "revenue_at_risk_inr": 574.424539181613,
+      "segment_name": "At-Risk",
+      "churned": 0
+    },
+    {
+      "subscriber_id": "TP00188",
+      "churn_probability": 0.6865339074240338,
+      "predicted_next_recharge_inr": 782.8045040929901,
+      "revenue_at_risk_inr": 537.4218349440935,
+      "segment_name": "Value",
+      "churned": 1
+    },
+    {
+      "subscriber_id": "TP00061",
+      "churn_probability": 0.6212271508594059,
+      "predicted_next_recharge_inr": 864.8614013485425,
+      "revenue_at_risk_inr": 537.2753842480282,
+      "segment_name": "At-Risk",
+      "churned": 1
+    },
+    {
+      "subscriber_id": "TP00834",
+      "churn_probability": 0.7192700101880247,
+      "predicted_next_recharge_inr": 726.7384565356659,
+      "revenue_at_risk_inr": 522.7211770364378,
+      "segment_name": "At-Risk",
+      "churned": 1
+    },
+    {
+      "subscriber_id": "TP00437",
+      "churn_probability": 0.7425989480041182,
+      "predicted_next_recharge_inr": 699.9292775728389,
+      "revenue_at_risk_inr": 519.7667452028726,
+      "segment_name": "At-Risk",
+      "churned": 1
+    },
+    {
+      "subscriber_id": "TP02317",
+      "churn_probability": 0.4594525861365991,
+      "predicted_next_recharge_inr": 1115.5670063537718,
+      "revenue_at_risk_inr": 512.5501460779044,
+      "segment_name": "Premium",
+      "churned": 1
+    },
+    {
+      "subscriber_id": "TP00909",
+      "churn_probability": 0.44687788009351204,
+      "predicted_next_recharge_inr": 1138.3151958031383,
+      "revenue_at_risk_inr": 508.6878815787375,
+      "segment_name": "Premium",
+      "churned": 1
+    },
+    {
+      "subscriber_id": "TP01548",
+      "churn_probability": 0.36780748288129955,
+      "predicted_next_recharge_inr": 1319.8701655500245,
+      "revenue_at_risk_inr": 485.45812332107863,
+      "segment_name": "Premium",
+      "churned": 0
+    }
+  ]
+}

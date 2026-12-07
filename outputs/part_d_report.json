@@ -1,0 +1,77 @@
+{
+  "classification": {
+    "weak": {
+      "valid_outputs": 0,
+      "accuracy": 0.0,
+      "rate_limited_recovered": 18,
+      "post_calls": 164
+    },
+    "strong_zero_shot": {
+      "valid_outputs": 146,
+      "accuracy": 0.8424657534246576,
+      "rate_limited_recovered": 18,
+      "post_calls": 164
+    },
+    "few_shot": {
+      "valid_outputs": 146,
+      "accuracy": 0.9726027397260274,
+      "rate_limited_recovered": 18,
+      "post_calls": 164
+    }
+  },
+  "extraction": {
+    "statuses": {
+      "valid": 146,
+      "manual_review": 4
+    },
+    "attempts": {
+      "1": 118,
+      "2": 28,
+      "3": 4
+    },
+    "first_attempt_failure_types": {
+      "invalid_json": 16,
+      "schema": 16
+    },
+    "valid_count": 146,
+    "wants_refund_true": 31,
+    "null_subscriber_id": 75,
+    "rate_limited_recovered": 23
+  },
+  "rag": {
+    "chunk_count": 13,
+    "top3_hits": 12,
+    "top1_hits": 12,
+    "answerable_top1_similarity_min": 0.33399319648742676,
+    "answerable_top1_similarity_max": 0.6365549564361572,
+    "answerable_top1_similarity_mean": 0.5135308901468912,
+    "unanswerable_top1_similarities": [
+      0.06939202547073364,
+      -0.046615004539489746,
+      0.29544514417648315,
+      0.3037024736404419
+    ],
+    "keyword_baseline_correct": 9,
+    "grounded_expected_fact_count": 12,
+    "unanswerable_fallback_count": 4,
+    "ungrounded_unique_answers": 1
+  },
+  "chunk_ablation": {
+    "chunks_200_30": 25,
+    "facts_in_top3": 11,
+    "grounded_answers_contain_fact": 8
+  },
+  "briefs": {
+    "valid": 15,
+    "risk_bands": {
+      "High": 14,
+      "Medium": 1
+    },
+    "actions": {
+      "Offer a free add-on pack for 2 months.": 7,
+      "Offer an auto-renew setup call and a 7 day grace extension.": 4,
+      "Offer a loyalty discount of 15 percent on the next three recharges.": 3,
+      "No retention offer applies; keep monitoring the account.": 1
+    }
+  }
+}
