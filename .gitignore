@@ -1,0 +1,1 @@
+.env\n.venv/\nvenv/\n__pycache__/\n*.py[cod]\n.cache/\n
