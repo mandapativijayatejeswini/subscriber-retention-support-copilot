@@ -45,6 +45,9 @@ def run():
       report["q1"]=q1.to_dict("records");report["q2"]={"count":len(q2),"zero_tenure":int(q2.tenure_months.eq(0).sum())};report["q3_rank1_counts"]=q3[q3["rank"].eq(1)].groupby("city").subscriber_id.count().to_dict();report["q3_kolkata_first4"]=q3[q3.city.eq("Kolkata")].head(4).to_dict("records");report["q4_tp00010"]=q4.to_dict("records")
       group=s.groupby("plan_id").size()
     # Q1 pandas cross-check: successful amount totals grouped by plan and joined plan metadata.
+    ps=r[r.status.eq("success")].merge(s[["subscriber_id","plan_id"]],on="subscriber_id").merge(p[["plan_id","plan_name"]],on="plan_id")
+    pg=ps.groupby("plan_name").agg(revenue_inr=("amount_inr","sum"),avg_recharge_inr=("amount_inr","mean"),subscribers=("subscriber_id","nunique")).reset_index().sort_values("revenue_inr",ascending=False)
+    report["q1_pandas_groupby_matches_sql"]=bool(np.allclose(pg.revenue_inr.to_numpy(),q1.revenue_inr.to_numpy()) and pg.plan_name.tolist()==q1.plan_name.tolist())
     q1.to_csv(ROOT/"outputs/part_a_q1.csv",index=False);q3.to_csv(ROOT/"outputs/part_a_q3.csv",index=False);q4.to_csv(ROOT/"outputs/part_a_q4.csv",index=False)
     (ROOT/"outputs/part_a_report.json").write_text(json.dumps(report,indent=2,default=str));print(json.dumps(report,indent=2,default=str))
 if __name__=="__main__":run()
