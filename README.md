@@ -1,48 +1,70 @@
 # Subscriber Retention & Support Copilot
 
-A reproducible capstone pipeline over **fictional, synthetic** subscriber data. The Tata Play name is scenario framing only; no real customer records, policies or prices are used.
-
 ## Overview
-Four linked stages: A) data audit, cleaning and SQLite; B) leakage-aware churn classification; C) segmentation and expected revenue-at-risk ranking; D) ticket processing, policy retrieval and validated retention briefs. Monetary values are INR.
+A reproducible capstone-style analytics and support workflow over deterministic **synthetic** subscriber records. Tata Play is scenario framing only: no actual Tata Play subscriber information, policies or prices are represented. All monetary figures are INR. The four stages are data-quality/SQLite, churn prediction, segmentation + spend prediction, and support-ticket/policy copilot.
+
+Repository modules:
+- `generate_data.py`, `mock_llm.py`: supplied deterministic source files (preserved verbatim).
+- `part_a.py`, `sql/queries.sql`: audit, cleaning, SQLite and analytical SQL.
+- `features.py`, `part_b.py`: shared six-month feature engineering, train/validation/test workflow and model evaluation.
+- `part_c.py`: K-means diagnostics, Ridge/Lasso spend modelling and revenue-at-risk ranking.
+- `llm_client.py`, `copilot.py`: offline mock API client, ticket classification/extraction, Chroma retrieval and Pydantic retention briefs.
 
 ## Reproduce
-Use Python 3.11/3.12 and SQLite >=3.25:
-1. `python -m venv .venv`
-2. Activate it (Windows: `.venv\\Scripts\\activate`; macOS/Linux: `source .venv/bin/activate`)
-3. `python -m pip install -r requirements.txt`
-4. Place the two original supplied files `generate_data.py` and `mock_llm.py` at repository root, unmodified.
-5. `python generate_data.py`
-6. `python part_a.py`
-7. `python part_b.py`
-8. `python part_c.py`
-9. `python copilot.py`
+Python 3.11 or 3.12 is recommended. SQLite >=3.25 is required. A first Chroma embedding run downloads the free `all-MiniLM-L6-v2` model (internet required once; no account/API key). The supplied mock LLM is offline.
 
-The data generator is deterministic (seed 42). The outputs are created under data/clean, data/tataplay.db and outputs/. No paid API key is used.
+```bash
+python -m venv .venv
+# Windows:
+.venv\\Scripts\\activate
+# macOS/Linux instead:
+# source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python generate_data.py
+python part_a.py
+python part_b.py
+python part_c.py
+python copilot.py
+```
+
+The scripts are sequential: A creates cleaned CSVs and SQLite; B creates the fitted classifier and 480 held-out scores; C consumes those scores and writes segments plus the top-15 list; D consumes the prior artifacts and writes ticket, retrieval and brief outputs. Generated reports are emitted under `outputs/part_a_report.json`, `outputs/part_b_report.json`, `outputs/part_c_report.json` and `outputs/part_d_report.json`. The individual mandated CSV/JSONL files are also written there. Re-running the generator resets the deterministic synthetic raw data.
+
+For the optional live client only, set `LLM_MODE=live`, `OPENROUTER_API_KEY` and optionally `LLM_URL` in the environment. No key is embedded in source. Do not use live mode for grading; mock mode is the default.
 
 ## Part A
-Exact duplicate subscriber rows are dropped; city spellings/case/whitespace normalized to seven canonical values; auto-renew standardized to Yes/No; age outside 10–100 set missing. Recharge duplicates and orphan subscriber rows removed; amount parsed and nonnumeric entries rebuilt from the subscriber monthly amount; status lowercased and dates parsed. No Part A imputation is performed. Cleaned CSVs are persisted and loaded into SQLite. SQL analysis scripts are in sql/queries.sql.
+The raw generator's terminal checkpoint is `generated: subscribers=2415 recharges_raw=13055 tickets=150 policy_files=5`. Audit details include shape, dtypes, missing counts and percentages for every source column. The cleanup deduplicates exact rows, maps city spellings/case to the seven required canonical cities, maps auto-renew Y/N variants to Yes/No, sets ages outside 10–100 to missing, removes orphan recharge subscribers, lowercases statuses, parses amounts and rebuilds unparseable amounts from the matched subscriber's monthly recharge. Dates are parsed and plans are copied unchanged. **No missing values are imputed in Part A**; missingness is retained for the training-only imputation pipeline in Part B.
+
+Reference checkpoints supplied with the project brief (compare against the generated report): 2,415 subscriber rows with 15 exact duplicates and 2,400 unique subscriber IDs; 99 blank ages before cleaning, six ages outside 10–100, 116 blank payment modes, 516 blank next-cycle targets. Raw recharges: 13,055 rows, 60 exact duplicates, 12,995 distinct recharge IDs, 366 non-plain numeric amounts and 10 orphan subscriber IDs. Expected cleaned totals are 2,400 subscribers, 12,985 recharges, 364 amount repairs; statuses success 11,442 / failed 1,422 / pending 121; successful recharge sum INR 6,457,573. Q1–Q4 SQL results and city/plan summaries are recorded in the generated Part A JSON/CSV report.
+
+SQL Q1 is successful recharge revenue/mean/distinct subscriber count by plan. Q2 uses LEFT JOIN to expose subscribers with no successful recharge (reference: 76; 68 at zero tenure); an INNER JOIN would eliminate precisely these unmatched subscribers. Q3 compares RANK, DENSE_RANK and ROW_NUMBER by city, with subscriber ID as deterministic ROW_NUMBER tie-breaker. Use ROW_NUMBER for a single top spender per city; RANK and DENSE_RANK deliberately preserve tied top positions and therefore return multiple rows. Q4 calculates the ordered successful-recharge running total for TP00010.
 
 ## Part B
-Target: churned (binary category), measured for April 2026. Prediction informs pre-emptive retention outreach. False negative opportunity cost: INR 1,200; false-positive retention offer cost: INR 300. The 60/20/20 stratified train/validation/test workflow is implemented with fixed seed 42. Numeric median-imputation + scaling and categorical most-frequent imputation + one-hot encoding are inside the fitted pipeline. Leakage fields closure_request_logged and next_cycle_recharge_inr are excluded. Validation-based threshold selection uses stated asymmetric costs; held-out test is evaluated only after model selection. Artifacts: outputs/churn_model.joblib and outputs/test_scores.csv.
+Target is categorical `churned` (514/2,400 = 21.42%), to drive proactive retention outreach. A false negative is costed at INR 1,200 and a needless retention offer at INR 300. The feature table has 12 numeric and four categorical predictors; closure_request_logged and next_cycle_recharge_inr are post-outcome leakage and excluded from production predictors. Recharge-derived features are cut off at 2026-03-31.
+
+The split is stratified with seed 42: hold out 20% test first (480 rows, 103 churners); split the remaining 1,920 into 1,440 training (308 churners) and 480 validation (103 churners). Training fits preprocessing and model; validation is used for model/grid/threshold selection; test is touched once for final reporting. Median imputation, scaling and most-frequent categorical imputation/one-hot encoding live in a train-fitted ColumnTransformer. No imputer, scaler or encoder sees validation/test during fit, and threshold choice uses validation probabilities only.
+
+The report JSON contains the deliberately leaky validation experiment, majority baseline, logistic/tree/RF diagnostics, tree-depth sweep, 5-fold stratified CV grids (5 logistic combinations and 45 RF combinations; 225 RF fits), validation cost curves, threshold, selected-model test confusion counts/precision/recall/F1/cost, feature importance, and reload-prediction check. Model choice is by minimum validation cost; the selected fitted pipeline is persisted to `outputs/churn_model.joblib`. The test scores are `subscriber_id,churn_probability,churned`.
+
+Project-brief reference checkpoints: majority baseline accuracy 0.785 and churn F1 0; LogisticRegression validation accuracy/precision/recall/F1 approximately 0.833/0.646/0.495/0.560; expected train-only preprocessing output 31 columns, median age 38, training scaler tenure mean 22.65 (full data mean 22.46). Leakage experiment with the two forbidden columns is approximately accuracy 0.983/F1 0.961 versus non-leaky RF approximately 0.82/F1 0.51. These are reference expectations, not asserted local measurements; inspect `outputs/part_b_report.json` for your exact environment run.
 
 ## Part C
-K-means clusters standardized behavioral/tenure/recharge signals into four descriptive groups; a RandomForestRegressor estimates next-cycle recharge for rows with observed outcomes. Probability multiplied by predicted next-cycle spend defines expected revenue at risk; sorted descending in outputs/retention_priority.csv.
+K-means is fitted to exactly tenure_months, hours_watched_per_week and monthly_recharge_inr after StandardScaler, using K=2..8, n_init=10 and seed 42; the current selection is K=4 and segment IDs remain arbitrary labels. Segment profile uses size, mean tenure, mean weekly hours, mean recharge and churn rate only to describe/name clusters. A hand-calculated nearest-centroid check for the synthetic new subscriber (4 months, 15 hours/week, INR 520/month) is asserted against `predict`.
+
+The spend target is next_cycle_recharge_inr for non-churned subscribers only. The script compares LinearRegression, grid-tuned Ridge and Lasso, reports test R²/MAE/RMSE and selected alpha, records zero Lasso coefficients and runs the five-seed coefficient-stability experiment (population standard deviation). The best Ridge is refit on observed staying customers and predicts spend for the 480 Part B test IDs. Expected revenue risk is churn probability × predicted next-cycle recharge; the highest 15 are written to `outputs/retention_priority.csv` with the required fields. This priority list is built from held-out test subscribers whose outcomes are already known, so it illustrates the ranking method and is **not** a forward-looking evaluation.
 
 ## Part D
-Ticket labels/extractions and policy Q&A are routed through the offline mock client. Parsing/validation failures are recorded for manual review rather than crashing the batch. Policy text is chunked with overlap and retrieval is surfaced with source attribution. Retention briefs include risk band, tenure, failed recharge count, segment and a policy-derived recommended action; rule: High + >=3 failures => auto-renew setup/grace extension; otherwise High + tenure >=12 => 15% loyalty discount; otherwise High => 2-month free add-on; Medium/Low => no offer.
+`llm_client.py` defaults to `mock_llm.post`; it sends model `openai/gpt-4o-mini`, Bearer auth and JSON content type, retries only HTTP 429 up to three times with exponential delay, and raises on other non-200 statuses. A configuration-only live mode exists, but is not used for reproducibility. The classifier uses LangChain ChatPromptTemplate → callable → StrOutputParser and runs weak, strong zero-shot and 13-example few-shot prompts on the 146 readable tickets. Extraction validates every ticket with Pydantic, retries validation errors twice, and records unresolved cases as `manual_review`.
+
+Policy documents are chunked with 400/60 and embedded by Chroma's SentenceTransformerEmbeddingFunction using all-MiniLM-L6-v2; cosine distance is converted to similarity (1-distance). Retrieval returns top three source-attributed chunks. A 0.32 rejection threshold is a conservative reference midpoint; the brief notes the answerable/unanswerable similarity gap is narrow (~0.03), so borderline flips should be reported, not hidden. The evaluation compares grounded and ungrounded responses, keyword file matching, and a 200/30 chunk-size ablation. The brief pipeline reads subscriber/recharge data from SQLite, re-scores the persisted model (asserting probability agreement to four decimals), derives High ≥0.40 / Medium ≥0.20 / Low, retrieves policy context, and validates the generated JSON plus subscriber/risk/source consistency.
+
+Expected reference checkpoints from the supplied brief: 118 ticket records validate first try, 28 after one retry and four unreadable tickets remain manual-review; 146 valid records contain 31 wants_refund=true and 75 null subscriber IDs. Retrieval reference: 12/12 answerable questions hit correct source at top-1 and top-3; keyword baseline 9/12; 4 unanswerables fall back exactly; 200/30 chunks are 25 and lose some supporting context. Your actual values and action/risk-band counts are in `outputs/part_d_report.json`; reference counts are not substituted for measured values.
 
 ## Limitations and Next Steps
-- The entire dataset and policies are synthetic; no production inference is implied.
-- Only one observation/label window is available, so temporal drift cannot be assessed.
-- A deterministic mock LLM is a testing stand-in, not a generative model or service SLA.
-- Segment labels are post-hoc descriptions of unsupervised clusters and can vary with estimator/library versions.
-- Threshold selection is validation-dependent; business costs and campaign capacity should be re-estimated with stakeholders.
-- Lightweight lexical retrieval is a reproducible fallback and does not match semantic embedding quality.
-- Before deployment, add temporal backtesting, privacy/security review, fairness checks, monitoring and human approval for offers.
-
-
-## Observed execution snapshot
-Local execution with the supplied deterministic generator produced 2,415 subscriber rows including 15 exact duplicates; after deduplication there are 2,400 subscribers. Raw recharges: 13,055 rows and 60 exact duplicates; cleaned recharges: 12,985 rows after removing 10 orphan-linked rows; 364 amount strings were rebuilt. Normalized statuses: 11,442 success, 1,422 failed, 121 pending. The model split is 1,440 train / 480 validation / 480 test with 308 / 103 / 103 churners respectively. Logistic regression validation: accuracy 0.833, precision 0.646, recall 0.495, F1 0.560. Baseline RF train accuracy 1.000 and validation F1 0.514. Grid search selected 100 trees, min_samples_leaf=3 and unrestricted depth in this execution; the cost-selected cutoff was 0.64. Held-out test accuracy was 0.833 and churn F1 0.385 at that threshold.
-
-## Scope note
-This checked-in implementation is a reproducible working baseline, not a claim that every detailed rubric checkpoint has been reproduced. In particular, the policy retriever currently uses transparent lexical overlap rather than Chroma embeddings; the prompt/validation flows are pragmatic offline examples rather than the full LangChain parser demonstrations; and the README does not yet include every requested SQL result table, threshold comparison, tree-depth sweep, cost-matrix comparison, or full reference retrieval evaluation. These are explicit next tasks before treating this as a final graded submission.
+- Synthetic generated data has no external validity; fictional policies must not be treated as real company policy.
+- One label snapshot cannot establish temporal stability or drift.
+- A deterministic mock API tests prompt wiring and validation, not the quality, latency or safety of a production LLM.
+- The similarity threshold is calibrated on a narrow separation; evaluate abstention on broader queries and paraphrases.
+- The priority output is computed on a known-outcome test sample for demonstration; production ranking must be scored on future/unseen periods.
+- Segment IDs are arbitrary and cluster membership can move with package versions or new population data.
+- Before production: temporal backtesting, governance/privacy review, bias/fairness analysis, monitoring, offer-cost re-estimation, human approval and a real retrieval/LLM security evaluation.
