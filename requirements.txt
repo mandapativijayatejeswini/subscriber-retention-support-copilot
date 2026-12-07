@@ -1,0 +1,1 @@
+pandas\nnumpy\nscikit-learn\njoblib\npydantic>=2\nlangchain-core\nchromadb\nsentence-transformers\n
