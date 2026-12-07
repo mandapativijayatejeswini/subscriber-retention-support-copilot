@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   full-pipeline:
     runs-on: ubuntu-latest
@@ -39,3 +41,14 @@ jobs:
               assert set(pd.read_sql_query("select name from sqlite_master where type='table'",db).name)=={'subscribers','recharges','plans'}
           print('all required generated artifacts and counts validated')
           PY
+      - name: Commit generated required deliverables
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/clean data/tataplay.db outputs/churn_model.joblib outputs/test_scores.csv outputs/segments.csv outputs/retention_priority.csv outputs/ticket_classification.csv outputs/ticket_extractions.jsonl outputs/rag_eval.csv outputs/retention_briefs.jsonl outputs/part_a_report.json outputs/part_a_q1.csv outputs/part_a_q3.csv outputs/part_a_q4.csv outputs/part_b_report.json outputs/part_c_report.json outputs/part_d_report.json outputs/threshold.txt
+          if git diff --cached --quiet; then
+            echo "Generated deliverables are already committed."
+          else
+            git commit -m "Commit reproducible generated deliverables"
+            git push origin HEAD:main
+          fi
