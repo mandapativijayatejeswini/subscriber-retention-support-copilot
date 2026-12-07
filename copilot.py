@@ -134,7 +134,7 @@ def build_brief(subscriber_id,priority_row=None,segments=None,model=None,collect
     db=sqlite3.connect(ROOT/"data/tataplay.db")
     row=pd.read_sql_query("SELECT * FROM subscribers WHERE subscriber_id=?",db,params=[subscriber_id])
     assert len(row)==1
-    agg=pd.read_sql_query("SELECT SUM(CASE WHEN lower(status)='success' THEN 1 ELSE 0 END) n_success_6m,SUM(CASE WHEN lower(status)='failed' THEN 1 ELSE 0 END) n_failed_6m,MAX(CASE WHEN lower(status)='success' THEN recharge_date END) last_success FROM recharges WHERE subscriber_id=? AND recharge_date<='2026-03-31' AND recharge_date>='2025-10-01'",db,params=[subscriber_id]).iloc[0]
+    agg=pd.read_sql_query("SELECT COALESCE(SUM(CASE WHEN lower(status)='success' THEN 1 ELSE 0 END),0) n_success_6m,COALESCE(SUM(CASE WHEN lower(status)='failed' THEN 1 ELSE 0 END),0) n_failed_6m,MAX(CASE WHEN lower(status)='success' THEN recharge_date END) last_success FROM recharges WHERE subscriber_id=? AND recharge_date<='2026-03-31' AND recharge_date>='2025-10-01'",db,params=[subscriber_id]).iloc[0]
     subs=pd.read_sql_query("SELECT * FROM subscribers",db);rech=pd.read_sql_query("SELECT * FROM recharges",db);db.close()
     d=features(subs,rech);feat=d[d.subscriber_id.eq(subscriber_id)].copy();feat=feat.replace({None:np.nan})
     probability=float(model.predict_proba(feat[NUM+CAT])[0,1]);given=float(priority_row.churn_probability)
