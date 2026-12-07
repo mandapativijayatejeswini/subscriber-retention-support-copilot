@@ -206,3 +206,4 @@ def post(url, headers=None, json=None, timeout=None):
                           "choices": [{"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": finish}],
                           "usage": {"prompt_tokens": sum(est_tokens(m["content"]) for m in json["messages"]),
                                     "completion_tokens": est_tokens(content)}})
+
