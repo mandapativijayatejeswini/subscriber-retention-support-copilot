@@ -10,7 +10,7 @@ from pydantic import BaseModel,Field,ValidationError
 from typing import Literal
 import mock_llm
 from llm_client import call_llm,reset_stats,CALL_STATS
-from features import features
+from features import features,NUM,CAT
 import joblib,numpy as np
 ROOT=Path(__file__).parent;RAW=ROOT/"data/raw";POL=ROOT/"data/policies";OUT=ROOT/"outputs"
 FALLBACK="I don't have enough information to answer that."
@@ -86,7 +86,7 @@ def classify():
     tickets=pd.read_csv(RAW/"tickets.csv");tickets=tickets[tickets.text.astype(str).str.strip().ne("...")].copy()
     examples=pd.read_csv(RAW/"few_shot_examples.csv")
     strong=("TICKET CLASSIFIER. You are a support ticket classifier. Choose exactly one label from billing, signal, plan_change, cancellation. Respond with only the label. Do not invent new labels.")
-    few=strong+"\nExamples:\n"+"\n".join(f"Ticket: {r.ticket}\nLabel: {r.label}" for _,r in examples.iterrows())
+    few=strong+"\nExamples:\n"+"\n".join(f"Ticket: {r.text}\nLabel: {r.label}" for _,r in examples.iterrows())
     prompts={"weak":"TICKET CLASSIFIER. Classify the ticket.","strong_zero_shot":strong,"few_shot":few}
     results={}
     for name,system in prompts.items():
@@ -111,7 +111,7 @@ def extract_tickets():
                 raw=call_llm(msgs);record=TicketRecord.model_validate_json(raw);break
             except Exception as e:
                 if first_kind is None:first_kind="invalid_json" if "json" in str(e).lower() or "extra" in str(e).lower() else "schema"
-                badreply=raw if "raw" in locals() else ""
+                badreply=raw
                 msgs.extend([{"role":"assistant","content":badreply},{"role":"user","content":"VALIDATION ERROR: "+str(e)}])
         if first_kind:first_fail[first_kind]+=1
         rows.append({"ticket_id":t.ticket_id,"status":"valid" if record else "manual_review","attempts":attempts,"record":record.model_dump() if record else None})
