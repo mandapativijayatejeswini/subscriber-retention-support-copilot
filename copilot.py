@@ -160,13 +160,14 @@ def run():
     classification=classify();extraction=extract_tickets()
     global _COLLECTION
     client,col,docs=build_collection(400,60);_COLLECTION=col
-    rag=evaluate_rag(col,docs)
+    mock_llm.reset();reset_stats();rag=evaluate_rag(col,docs)
     # Chunk-size ablation (answerable reference questions only).
     small_client,small_col,small_docs=build_collection(200,30);ev=pd.read_csv(RAW/"policy_eval.csv");answerable=ev[ev.expected_file.fillna("").astype(str).ne("")]
     small_hits=0;small_facts=0
     for _,q in answerable.iterrows():
         top=retrieve(q.question,3,small_col);small_hits+=int(any(q.expected_fact.lower() in c["text"].lower() for c in top));a,_=answer(q.question,small_col,.32);small_facts+=int(q.expected_fact.lower() in a.lower())
     # Model-produced briefs for top 15 priority candidates.
+    mock_llm.reset();reset_stats()
     priority=pd.read_csv(OUT/"retention_priority.csv").head(15);segments=pd.read_csv(OUT/"segments.csv").set_index("subscriber_id");model=joblib.load(OUT/"churn_model.joblib")
     briefs=[build_brief(r.subscriber_id,r,segments,model,col) for _,r in priority.iterrows()]
     with open(OUT/"retention_briefs.jsonl","w",encoding="utf-8") as f:
