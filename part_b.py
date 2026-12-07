@@ -56,6 +56,8 @@ def run():
     for depth in range(1,11):
       m=Pipeline([("prep",make_preprocessor()),("model",DecisionTreeClassifier(max_depth=depth,random_state=42))]).fit(Xtrain,ytrain)
       report["decision_tree"]["depth_sweep"].append({"depth":depth,"train_accuracy":accuracy_score(ytrain,m.predict(Xtrain)),"validation_f1":f1_score(yval,m.predict(Xval))})
+    report["decision_tree"]["unrestricted_train_accuracy"]=accuracy_score(ytrain,dt.predict(Xtrain))
+    report["decision_tree"]["unrestricted_validation_f1"]=f1_score(yval,dt.predict(Xval))
     grids={
       "logistic":(Pipeline([("prep",make_preprocessor()),("model",LogisticRegression(max_iter=1000))]),{"model__C":[.01,.1,1,10,100]}),
       "random_forest":(Pipeline([("prep",make_preprocessor()),("model",RandomForestClassifier(random_state=42))]),{"model__n_estimators":[50,100,150],"model__max_depth":[3,4,5,6,8],"model__max_features":[3,4,5]})}
@@ -77,6 +79,9 @@ def run():
     report["feature_importance_top5"]=[]
     rf=best["random_forest"].fit(Xdev,ydev);names=rf.named_steps["prep"].get_feature_names_out();imp=rf.named_steps["model"].feature_importances_
     report["feature_importance_top5"]=[{"feature":str(names[i]),"importance":float(imp[i])} for i in np.argsort(imp)[-5:][::-1]]
+    log_final=clone(best["logistic"]).fit(Xdev,ydev)
+    fn=log_final.named_steps["prep"].get_feature_names_out();coef=log_final.named_steps["model"].coef_[0]
+    report["logistic_coefficients"]={target:{"feature":str(fn[i]),"coefficient":float(coef[i]),"sign":"positive" if coef[i]>0 else "negative" if coef[i]<0 else "zero"} for target in ["support_calls_90d","tenure_months","n_failed_6m"] for i in range(len(fn)) if fn[i].endswith(target)}
     (ROOT/"outputs/part_b_report.json").write_text(json.dumps(report,indent=2))
     (ROOT/"outputs/threshold.txt").write_text(str(threshold))
     print(json.dumps(report,indent=2))
