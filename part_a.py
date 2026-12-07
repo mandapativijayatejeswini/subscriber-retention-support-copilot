@@ -23,9 +23,9 @@ def run():
     city_original=s.city.astype("string").str.strip()
     age_numeric=pd.to_numeric(s.age,errors="coerce");invalid_age_count=int((age_numeric.notna() & ~age_numeric.between(10,100)).sum())
     citymap={"mumbai":"Mumbai","bombay":"Mumbai","delhi":"Delhi","new delhi":"Delhi","chennai":"Chennai","madras":"Chennai","bengaluru":"Bengaluru","bangalore":"Bengaluru","hyderabad":"Hyderabad","hyd":"Hyderabad","pune":"Pune","kolkata":"Kolkata","calcutta":"Kolkata"}
-    s["city"]=city_original.str.lower().map(citymap);city_values_changed=int((city_original.astype(str)!=s.city.astype(str)).sum())
-    renew_original=s.auto_renew.astype("string").str.strip()
-    s["auto_renew"]=renew_original.str.lower().map({"yes":"Yes","y":"Yes","no":"No","n":"No"});auto_renew_values_changed=int((renew_original.astype(str)!=s.auto_renew.astype(str)).sum())
+    s["city"]=city_original.str.strip().str.lower().map(citymap);city_values_changed=int((city_original.astype(str)!=s.city.astype(str)).sum())
+    renew_original=s.auto_renew.astype("string")
+    s["auto_renew"]=renew_original.str.strip().str.lower().map({"yes":"Yes","y":"Yes","no":"No","n":"No"});auto_renew_values_changed=int((renew_original.astype(str)!=s.auto_renew.astype(str)).sum())
     s["age"]=age_numeric;s.loc[~s.age.between(10,100),"age"]=np.nan
     r=r.drop_duplicates().copy();orphan_rows_removed=int((~r.subscriber_id.isin(s.subscriber_id)).sum());r=r[r.subscriber_id.isin(s.subscriber_id)].copy()
     status_original=r.status.astype("string").str.strip();status_values_lowercased=int((status_original.astype(str)!=status_original.str.lower().astype(str)).sum())
