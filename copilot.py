@@ -31,7 +31,7 @@ def build_collection(size=400,overlap=60):
     collection_name=f"policy_chunks_{size}_{overlap}"
     try:client.delete_collection(collection_name)
     except Exception:pass
-    ef=embedding_functions.SentenceTransformerEmbeddingFunction(model_name="all-MiniLM-L6-v2")
+    ef=embedding_functions.ONNXMiniLM_L6_V2()
     col=client.create_collection(collection_name,metadata={"hnsw:space":"cosine"},embedding_function=ef)
     docs=build_chunks(size,overlap)
     col.add(ids=[d["id"] for d in docs],documents=[d["text"] for d in docs],metadatas=[{"source":d["source"],"chunk":d["chunk"]} for d in docs])
