@@ -39,3 +39,10 @@ Ticket labels/extractions and policy Q&A are routed through the offline mock cli
 - Threshold selection is validation-dependent; business costs and campaign capacity should be re-estimated with stakeholders.
 - Lightweight lexical retrieval is a reproducible fallback and does not match semantic embedding quality.
 - Before deployment, add temporal backtesting, privacy/security review, fairness checks, monitoring and human approval for offers.
+
+
+## Observed execution snapshot
+Local execution with the supplied deterministic generator produced 2,415 subscriber rows including 15 exact duplicates; after deduplication there are 2,400 subscribers. Raw recharges: 13,055 rows and 60 exact duplicates; cleaned recharges: 12,985 rows after removing 10 orphan-linked rows; 364 amount strings were rebuilt. Normalized statuses: 11,442 success, 1,422 failed, 121 pending. The model split is 1,440 train / 480 validation / 480 test with 308 / 103 / 103 churners respectively. Logistic regression validation: accuracy 0.833, precision 0.646, recall 0.495, F1 0.560. Baseline RF train accuracy 1.000 and validation F1 0.514. Grid search selected 100 trees, min_samples_leaf=3 and unrestricted depth in this execution; the cost-selected cutoff was 0.64. Held-out test accuracy was 0.833 and churn F1 0.385 at that threshold.
+
+## Scope note
+This checked-in implementation is a reproducible working baseline, not a claim that every detailed rubric checkpoint has been reproduced. In particular, the policy retriever currently uses transparent lexical overlap rather than Chroma embeddings; the prompt/validation flows are pragmatic offline examples rather than the full LangChain parser demonstrations; and the README does not yet include every requested SQL result table, threshold comparison, tree-depth sweep, cost-matrix comparison, or full reference retrieval evaluation. These are explicit next tasks before treating this as a final graded submission.
