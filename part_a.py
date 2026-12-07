@@ -27,14 +27,7 @@ def run():
     for name,df in [("subscribers",s),("recharges",r),("plans",p)]:df.to_csv(clean/f"{name}.csv",index=False)
     with sqlite3.connect(ROOT/"data/tataplay.db") as db:
       for name,df in [("subscribers",s),("recharges",r),("plans",p)]:df.to_sql(name,db,index=False,if_exists="replace")
-      sql=(ROOT/"sql/queries.sql").read_text()
-      # Statements are delimited by blank lines; each statement includes a leading comment.
-      statements=[x.strip() for x in sql.split(";") if x.strip()]
-      query_results=[]
-      for stmt in statements:
-        stmt=";".join(stmt.splitlines()[1:]) if stmt.startswith("--") else stmt
-        if not stmt.strip():continue
-        query_results.append(pd.read_sql_query(stmt,db))
+      # The four executable analytical queries are run below with named result tables.
     report["clean_summary"]={"subscriber_rows":len(s),"recharge_rows":len(r),"age_missing":int(s.age.isna().sum()),"payment_mode_missing":int(s.payment_mode.isna().sum()),"amounts_rebuilt":int(bad.sum()),"status_counts":r.status.value_counts().to_dict(),"successful_recharge_sum":float(r.loc[r.status.eq("success"),"amount_inr"].sum()),"city_counts":s.city.value_counts().to_dict(),"auto_renew_counts":s.auto_renew.value_counts().to_dict(),"churned":int(s.churned.sum())}
     # Persist SQL results and independently verify Q1 using pandas groupby.
     with sqlite3.connect(ROOT/"data/tataplay.db") as db:
