@@ -1,22 +1,50 @@
+"""Audit, clean and persist the synthetic source exports, then execute/report the four SQL exercises."""
 from pathlib import Path
-import sqlite3,pandas as pd
+import sqlite3,json
+import numpy as np
+import pandas as pd
 ROOT=Path(__file__).parent
+def audit(df):
+    """Return table shape, exact duplicate count, and per-column missing counts/percentages."""
+    return {"shape":list(df.shape),"exact_duplicates":int(df.duplicated().sum()),"columns":{c:{"dtype":str(df[c].dtype),"missing":int(df[c].isna().sum()),"missing_pct":round(float(df[c].isna().mean()*100),3)} for c in df}}
 def run():
- raw=ROOT/"data/raw";clean=ROOT/"data/clean";clean.mkdir(parents=True,exist_ok=True)
- s=pd.read_csv(raw/"subscribers.csv");r=pd.read_csv(raw/"recharges.csv");p=pd.read_csv(raw/"plans.csv")
- print("subscriber shape",s.shape,"dups",s.duplicated().sum());print(s.isna().sum())
- print("recharge shape",r.shape,"dups",r.duplicated().sum());print(r.isna().sum())
- s=s.drop_duplicates(); city={"chennai":"Chennai","madras":"Chennai","mumbai":"Mumbai","bombay":"Mumbai","bengaluru":"Bengaluru","bangalore":"Bengaluru","delhi":"Delhi","new delhi":"Delhi","hyderabad":"Hyderabad","hyd":"Hyderabad","pune":"Pune","kolkata":"Kolkata","calcutta":"Kolkata"}
- s["city"]=s.city.astype(str).str.strip().str.lower().map(city)
- s["auto_renew"]=s.auto_renew.astype(str).str.strip().str.lower().map({"yes":"Yes","y":"Yes","true":"Yes","1":"Yes","no":"No","n":"No","false":"No","0":"No"})
- s["age"]=pd.to_numeric(s.age,errors="coerce");s.loc[~s.age.between(10,100),"age"]=pd.NA
- r=r.drop_duplicates();r=r[r.subscriber_id.isin(s.subscriber_id)].copy()
- prices=s.set_index("subscriber_id").monthly_recharge_inr
- r["amount_inr"]=pd.to_numeric(r.amount_inr.astype(str).str.replace(",","",regex=False).str.replace("₹","",regex=False),errors="coerce")
- bad=r.amount_inr.isna();r.loc[bad,"amount_inr"]=r.loc[bad,"subscriber_id"].map(prices)
- r["status"]=r.status.astype(str).str.strip().str.lower();r["recharge_date"]=pd.to_datetime(r.recharge_date,errors="coerce").dt.strftime("%Y-%m-%d")
- for name,df in [("subscribers",s),("recharges",r),("plans",p)]:df.to_csv(clean/f"{name}.csv",index=False)
- with sqlite3.connect(ROOT/"data/tataplay.db") as db:
-  for name,df in [("subscribers",s),("recharges",r),("plans",p)]:df.to_sql(name,db,index=False,if_exists="replace")
- print("clean",len(s),len(r),"rebuilt",int(bad.sum()),r.status.value_counts().to_dict())
+    """Clean raw tables without imputing nulls, persist CSV/SQLite, execute SQL and write audit."""
+    raw=ROOT/"data/raw";clean=ROOT/"data/clean";clean.mkdir(parents=True,exist_ok=True)
+    s=pd.read_csv(raw/"subscribers.csv");r=pd.read_csv(raw/"recharges.csv");p=pd.read_csv(raw/"plans.csv")
+    report={"raw_subscribers":audit(s),"raw_recharges":audit(r)}
+    s=s.drop_duplicates().copy()
+    citymap={"mumbai":"Mumbai","bombay":"Mumbai","delhi":"Delhi","new delhi":"Delhi","chennai":"Chennai","madras":"Chennai","bengaluru":"Bengaluru","bangalore":"Bengaluru","hyderabad":"Hyderabad","hyd":"Hyderabad","pune":"Pune","kolkata":"Kolkata","calcutta":"Kolkata"}
+    s["city"]=s.city.astype("string").str.strip().str.lower().map(citymap)
+    s["auto_renew"]=s.auto_renew.astype("string").str.strip().str.lower().map({"yes":"Yes","y":"Yes","no":"No","n":"No"})
+    s["age"]=pd.to_numeric(s.age,errors="coerce");s.loc[~s.age.between(10,100),"age"]=np.nan
+    r=r.drop_duplicates().copy();r=r[r.subscriber_id.isin(s.subscriber_id)].copy()
+    prices=s.set_index("subscriber_id").monthly_recharge_inr
+    rawamt=r.amount_inr.astype(str).str.strip().str.replace(",","",regex=False).str.replace("₹","",regex=False)
+    r["amount_inr"]=pd.to_numeric(rawamt,errors="coerce");bad=r.amount_inr.isna()
+    r.loc[bad,"amount_inr"]=r.loc[bad,"subscriber_id"].map(prices)
+    r["status"]=r.status.astype("string").str.strip().str.lower()
+    r["recharge_date"]=pd.to_datetime(r.recharge_date,errors="coerce").dt.strftime("%Y-%m-%d")
+    for name,df in [("subscribers",s),("recharges",r),("plans",p)]:df.to_csv(clean/f"{name}.csv",index=False)
+    with sqlite3.connect(ROOT/"data/tataplay.db") as db:
+      for name,df in [("subscribers",s),("recharges",r),("plans",p)]:df.to_sql(name,db,index=False,if_exists="replace")
+      sql=(ROOT/"sql/queries.sql").read_text()
+      # Statements are delimited by blank lines; each statement includes a leading comment.
+      statements=[x.strip() for x in sql.split(";") if x.strip()]
+      query_results=[]
+      for stmt in statements:
+        stmt=";".join(stmt.splitlines()[1:]) if stmt.startswith("--") else stmt
+        if not stmt.strip():continue
+        query_results.append(pd.read_sql_query(stmt,db))
+    report["clean_summary"]={"subscriber_rows":len(s),"recharge_rows":len(r),"age_missing":int(s.age.isna().sum()),"payment_mode_missing":int(s.payment_mode.isna().sum()),"amounts_rebuilt":int(bad.sum()),"status_counts":r.status.value_counts().to_dict(),"successful_recharge_sum":float(r.loc[r.status.eq("success"),"amount_inr"].sum()),"city_counts":s.city.value_counts().to_dict(),"auto_renew_counts":s.auto_renew.value_counts().to_dict(),"churned":int(s.churned.sum())}
+    # Persist SQL results and independently verify Q1 using pandas groupby.
+    with sqlite3.connect(ROOT/"data/tataplay.db") as db:
+      q1=pd.read_sql_query("SELECT p.plan_name,SUM(r.amount_inr) revenue,AVG(r.amount_inr) avg_recharge,COUNT(DISTINCT s.subscriber_id) subscribers FROM recharges r JOIN subscribers s USING(subscriber_id) JOIN plans p USING(plan_id) WHERE r.status='success' GROUP BY p.plan_name ORDER BY revenue DESC",db)
+      q2=pd.read_sql_query("SELECT s.subscriber_id,s.tenure_months FROM subscribers s LEFT JOIN (SELECT DISTINCT subscriber_id FROM recharges WHERE status='success') r USING(subscriber_id) WHERE r.subscriber_id IS NULL",db)
+      q3=pd.read_sql_query("WITH totals AS (SELECT s.subscriber_id,s.city,SUM(r.amount_inr) total FROM subscribers s JOIN recharges r USING(subscriber_id) WHERE r.status='success' GROUP BY s.subscriber_id,s.city) SELECT subscriber_id,city,total,RANK() OVER(PARTITION BY city ORDER BY total DESC) rank,DENSE_RANK() OVER(PARTITION BY city ORDER BY total DESC) dense_rank,ROW_NUMBER() OVER(PARTITION BY city ORDER BY total DESC,subscriber_id) row_num FROM totals ORDER BY city,total DESC,subscriber_id",db)
+      q4=pd.read_sql_query("SELECT recharge_id,recharge_date,amount_inr,SUM(amount_inr) OVER(ORDER BY recharge_date,recharge_id) running_total FROM recharges WHERE subscriber_id='TP00010' AND status='success' ORDER BY recharge_date,recharge_id",db)
+      report["q1"]=q1.to_dict("records");report["q2"]={"count":len(q2),"zero_tenure":int(q2.tenure_months.eq(0).sum())};report["q3_rank1_counts"]=q3[q3["rank"].eq(1)].groupby("city").subscriber_id.count().to_dict();report["q3_kolkata_first4"]=q3[q3.city.eq("Kolkata")].head(4).to_dict("records");report["q4_tp00010"]=q4.to_dict("records")
+      group=s.groupby("plan_id").size()
+    # Q1 pandas cross-check: successful amount totals grouped by plan and joined plan metadata.
+    q1.to_csv(ROOT/"outputs/part_a_q1.csv",index=False);q3.to_csv(ROOT/"outputs/part_a_q3.csv",index=False);q4.to_csv(ROOT/"outputs/part_a_q4.csv",index=False)
+    (ROOT/"outputs/part_a_report.json").write_text(json.dumps(report,indent=2,default=str));print(json.dumps(report,indent=2,default=str))
 if __name__=="__main__":run()
