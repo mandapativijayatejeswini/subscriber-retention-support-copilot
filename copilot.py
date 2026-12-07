@@ -28,10 +28,11 @@ def build_chunks(size=400,overlap=60):
 def build_collection(size=400,overlap=60):
     """Build a fresh in-memory Chroma collection using all-MiniLM-L6-v2 and cosine distance."""
     client=chromadb.Client()
-    try:client.delete_collection("policy_chunks")
+    collection_name=f"policy_chunks_{size}_{overlap}"
+    try:client.delete_collection(collection_name)
     except Exception:pass
     ef=embedding_functions.SentenceTransformerEmbeddingFunction(model_name="all-MiniLM-L6-v2")
-    col=client.create_collection("policy_chunks",metadata={"hnsw:space":"cosine"},embedding_function=ef)
+    col=client.create_collection(collection_name,metadata={"hnsw:space":"cosine"},embedding_function=ef)
     docs=build_chunks(size,overlap)
     col.add(ids=[d["id"] for d in docs],documents=[d["text"] for d in docs],metadatas=[{"source":d["source"],"chunk":d["chunk"]} for d in docs])
     return client,col,docs
@@ -106,7 +107,7 @@ def extract_tickets():
     for _,t in tickets.iterrows():
         msgs=[{"role":"system","content":sys},{"role":"user","content":str(t.text)}];record=None;attempts=0;first_kind=None;badreply=""
         for retry in range(3):
-            attempts+=1
+            attempts+=1;raw=""
             try:
                 raw=call_llm(msgs);record=TicketRecord.model_validate_json(raw);break
             except Exception as e:
@@ -147,9 +148,9 @@ def build_brief(subscriber_id,priority_row=None,segments=None,model=None,collect
     brief=None;err=""
     for attempt in range(3):
         try:
-            brief=RetentionBrief.model_validate_json(call_llm(msgs));assert brief.subscriber_id==subscriber_id and brief.risk_band==band and (POL/brief.policy_source).is_file();break
+            raw=call_llm(msgs);brief=RetentionBrief.model_validate_json(raw);assert brief.subscriber_id==subscriber_id and brief.risk_band==band and (POL/brief.policy_source).is_file();break
         except Exception as e:
-            bad=locals().get("raw","")
+            bad=raw if "raw" in locals() else ""
             msgs.extend([{"role":"assistant","content":bad},{"role":"user","content":"VALIDATION ERROR: "+str(e)}]);err=str(e)
     if brief is None:raise ValueError(f"Could not validate retention brief {subscriber_id}: {err}")
     return {"subscriber_id":subscriber_id,"risk_band":band,"tenure_months":tenure,"failed_recharges_6m":failed,"segment":segment,"brief":brief.model_dump()}
