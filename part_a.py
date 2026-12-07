@@ -11,7 +11,13 @@ def run():
     """Clean raw tables without imputing nulls, persist CSV/SQLite, execute SQL and write audit."""
     raw=ROOT/"data/raw";clean=ROOT/"data/clean";clean.mkdir(parents=True,exist_ok=True)
     s=pd.read_csv(raw/"subscribers.csv");r=pd.read_csv(raw/"recharges.csv");p=pd.read_csv(raw/"plans.csv")
-    report={"raw_subscribers":audit(s),"raw_recharges":audit(r)}
+    report={"raw_subscribers":audit(s),"raw_recharges":audit(r),"raw_checkpoints":{
+      "distinct_subscriber_ids":int(s.subscriber_id.nunique()),"distinct_recharge_ids":int(r.recharge_id.nunique()),
+      "distinct_city_spellings":int(s.city.nunique()),"distinct_auto_renew_spellings":int(s.auto_renew.nunique()),
+      "non_plain_numeric_amounts":int(pd.to_numeric(r.amount_inr.astype(str).str.replace(",","",regex=False).str.replace("₹","",regex=False),errors="coerce").isna().sum()),
+      "orphan_subscriber_rows":int((~r.subscriber_id.isin(s.subscriber_id)).sum()),
+      "blank_age":int(s.age.isna().sum()),"age_outside_10_100":int((~pd.to_numeric(s.age,errors="coerce").between(10,100)).sum()),
+      "blank_payment_mode":int(s.payment_mode.isna().sum()),"blank_next_cycle_target":int(s.next_cycle_recharge_inr.isna().sum())}}
     s=s.drop_duplicates().copy()
     citymap={"mumbai":"Mumbai","bombay":"Mumbai","delhi":"Delhi","new delhi":"Delhi","chennai":"Chennai","madras":"Chennai","bengaluru":"Bengaluru","bangalore":"Bengaluru","hyderabad":"Hyderabad","hyd":"Hyderabad","pune":"Pune","kolkata":"Kolkata","calcutta":"Kolkata"}
     s["city"]=s.city.astype("string").str.strip().str.lower().map(citymap)
