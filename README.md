@@ -83,3 +83,48 @@ Expected reference checkpoints from the supplied brief: 118 ticket records valid
 - The four reference out-of-scope questions have top-1 similarity values 0.069, −0.047, 0.295 and 0.304. The student-discount question is the borderline candidate at about 0.304: “discount” overlaps the retention-offer policy vocabulary, but the retrieved policy provides no student-specific eligibility. Embedding retrieval captures paraphrases (for example top-up/recharge and picture freezing/pixelation) that literal keyword counts can miss; keyword matching is sensitive to surface word choice.
 - In the reference validation-cost comparison, the random forest threshold/model costs INR 51,900 versus logistic INR 56,400, so the RF is selected on validation cost. Logistic regression remains easier to explain as a linear weighted score, while the RF can model non-linear combinations and interactions; selection is by the specified asymmetric business cost, not by the test-set metric. The final selected model name, cutoff and held-out score are emitted in the Part B report.
 - The Part D client demonstration is expected to return HTTP 401 for missing bearer auth, 404 for the incorrect endpoint, finish_reason `length` for a three-token cap, “I do not know your name.” without prior turn context, “Your name is Asha.” when the earlier turn is included in the same message list, and 33 posts / 3 recovered 429s for 30 logical requests.
+
+
+### Deterministic CI execution snapshot (Python 3.11; data/analytics pipeline run)
+The automated integration job ran the generator and Parts A–C successfully at commit `a820f2921d0fd59c14d6c48991051e51ef97b51d`; this is an actual measured execution, not only a brief-provided reference.
+
+**Raw audit missingness (n and percent).** Subscriber table shape 2,415 × 17, exact duplicate rows 15:
+| Column | pandas dtype | Missing | % |
+|---|---:|---:|---:|
+| subscriber_id | str | 0 | 0 |
+| city | str | 0 | 0 |
+| plan_id | str | 0 | 0 |
+| tenure_months | int64 | 0 | 0 |
+| age | float64 | 99 | 4.099 |
+| payment_mode | str | 116 | 4.803 |
+| auto_renew | str | 0 | 0 |
+| add_on_count | int64 | 0 | 0 |
+| monthly_recharge_inr | int64 | 0 | 0 |
+| hours_watched_per_week | float64 | 0 | 0 |
+| hd_hours_per_week | float64 | 0 | 0 |
+| sports_hours_per_week | float64 | 0 | 0 |
+| channels_watched | int64 | 0 | 0 |
+| support_calls_90d | int64 | 0 | 0 |
+| closure_request_logged | str | 0 | 0 |
+| next_cycle_recharge_inr | float64 | 516 | 21.366 |
+| churned | int64 | 0 | 0 |
+
+Recharge table shape 13,055 × 6, exact duplicate rows 60:
+| Column | pandas dtype | Missing | % |
+|---|---:|---:|---:|
+| recharge_id | str | 0 | 0 |
+| subscriber_id | str | 0 | 0 |
+| recharge_date | str | 0 | 0 |
+| amount_inr | str | 0 | 0 |
+| status | str | 0 | 0 |
+| channel | str | 0 | 0 |
+
+Observed cleaning edits: 15 subscriber duplicates and 60 recharge duplicates removed; 10 orphan recharge rows removed; 892 city values and 695 auto-renew values normalized; six invalid nonblank ages changed to missing; 5,099 status strings lowercased; zero date parse failures; 364 amounts rebuilt. The clean summary exactly matched the supplied counts, successful total INR 6,457,573, and the four SQL references; the independent pandas groupby matched SQL Q1.
+
+**Part B measured validation and test.** Split sizes/churn: 1,440/308 train, 480/103 validation, 480/103 test. Train-only transformed feature count 31; median age 38; scaler mean tenure 22.65278 versus full-data mean 22.46; no missing values remained after transformation. Leaky RF validation accuracy/F1 0.98333/0.96117; non-leaky default RF validation accuracy/F1 0.82292/0.51429; majority accuracy/F1 0.78542/0. The simple logistic validation metrics were accuracy 0.83333, precision 0.64557, recall 0.49515, F1 0.56044. Decision-tree depth 6 validation F1 0.54460; depth 10 0.44037; unrestricted train accuracy 1.000 and validation F1 0.45946.
+
+Logistic CV best C=100, mean F1 0.507307/std 0.035165 (5 combinations, 25 fold fits). RF CV best depth=8, max_features=5, 100 trees, mean F1 0.438545/std 0.061365 (45 combinations, 225 fold fits). RF validation-optimal threshold 0.30/cost INR 53,100; logistic threshold 0.20/cost INR 56,400; RF selected by validation cost. Held-out RF: TN 308, FP 69, FN 28, TP 75; precision 0.52083, recall 0.72816, F1 0.60729, cost INR 54,300 versus no-action INR 123,600 and offer-all INR 113,100. Five RF importances: support_calls_90d 0.19593, n_success_6m 0.08988, tenure_months 0.08568, recency_days 0.08098, hd_hours_per_week 0.06332. Logistic signs: support_calls_90d +0.9421, tenure_months −0.5589, n_failed_6m +0.30985.
+
+**Part C measured.** K diagnostics (inertia/silhouette): K2 3728.219/0.419924; K3 2812.958/0.346376; K4 2193.933/0.340011; K5 1781.092/0.343365; K6 1502.476/0.344029; K7 1292.830/0.363811; K8 1191.417/0.335532. The four cluster IDs in this execution map 0 Budget (593, mean tenure 23.58, hours 7.08, monthly INR 301.33, churn 22.43%); 1 Value (543, 34.16, 22.24, INR 559.73, 13.44%); 2 Premium (480, 34.20, 33.64, INR 942.32, 10.63%); 3 At-Risk (784, 6.32, 14.85, INR 513.51, 32.78%). New subscriber nearest cluster 3/At-Risk at distance 0.15295; kmeans.predict agreed (next centroid distance 1.70827).
+
+Spend holdout LinearRegression R² 0.992995, MAE 20.1567, RMSE 24.7015. Ridge alpha 0.01, CV R² 0.994115 (std 0.000737), test R² 0.992995, MAE 20.1564, RMSE 24.7010. Lasso alpha 0.1, CV R² 0.994121 (std 0.000742), test R² 0.993025, MAE 20.1135, RMSE 24.6488; zero coefficients: tenure_months, hours_watched_per_week, channels_watched. Population coefficient SD for watched-hours: LinearRegression 1.94514, Ridge(alpha=30) 0.89552. The top-15 test-based priority list summed to INR 8,793.43 expected revenue at risk and contained 13 known churners.
