@@ -16,7 +16,7 @@ def run():
       "distinct_city_spellings":int(s.city.nunique()),"distinct_auto_renew_spellings":int(s.auto_renew.nunique()),
       "non_plain_numeric_amounts":int(pd.to_numeric(r.amount_inr.astype(str).str.replace(",","",regex=False).str.replace("₹","",regex=False),errors="coerce").isna().sum()),
       "orphan_subscriber_rows":int((~r.subscriber_id.isin(s.subscriber_id)).sum()),
-      "blank_age":int(s.age.isna().sum()),"age_outside_10_100":int((~pd.to_numeric(s.age,errors="coerce").between(10,100)).sum()),
+      "blank_age":int(s.age.isna().sum()),"age_outside_10_100":int((pd.to_numeric(s.age,errors="coerce").notna() & ~pd.to_numeric(s.age,errors="coerce").between(10,100)).sum()),
       "blank_payment_mode":int(s.payment_mode.isna().sum()),"blank_next_cycle_target":int(s.next_cycle_recharge_inr.isna().sum())}}
     s=s.drop_duplicates().copy()
     citymap={"mumbai":"Mumbai","bombay":"Mumbai","delhi":"Delhi","new delhi":"Delhi","chennai":"Chennai","madras":"Chennai","bengaluru":"Bengaluru","bangalore":"Bengaluru","hyderabad":"Hyderabad","hyd":"Hyderabad","pune":"Pune","kolkata":"Kolkata","calcutta":"Kolkata"}
@@ -46,7 +46,7 @@ def run():
     # Q1 pandas cross-check: successful amount totals grouped by plan and joined plan metadata.
     ps=r[r.status.eq("success")].merge(s[["subscriber_id","plan_id"]],on="subscriber_id").merge(p[["plan_id","plan_name"]],on="plan_id")
     pg=ps.groupby("plan_name").agg(revenue_inr=("amount_inr","sum"),avg_recharge_inr=("amount_inr","mean"),subscribers=("subscriber_id","nunique")).reset_index().sort_values("revenue_inr",ascending=False)
-    report["q1_pandas_groupby_matches_sql"]=bool(np.allclose(pg.revenue_inr.to_numpy(),q1.revenue_inr.to_numpy()) and pg.plan_name.tolist()==q1.plan_name.tolist())
+    report["q1_pandas_groupby_matches_sql"]=bool(np.allclose(pg.revenue_inr.to_numpy(),q1.revenue_inr.to_numpy()) and np.allclose(pg.avg_recharge_inr.to_numpy(),q1.avg_recharge_inr.to_numpy()) and pg.plan_name.tolist()==q1.plan_name.tolist())
     q1.to_csv(ROOT/"outputs/part_a_q1.csv",index=False);q3.to_csv(ROOT/"outputs/part_a_q3.csv",index=False);q4.to_csv(ROOT/"outputs/part_a_q4.csv",index=False)
     (ROOT/"outputs/part_a_report.json").write_text(json.dumps(report,indent=2,default=str));print(json.dumps(report,indent=2,default=str))
 if __name__=="__main__":run()
